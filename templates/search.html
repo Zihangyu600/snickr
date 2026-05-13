@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center;">
+    <h2>Search Results for "{{ keyword }}"</h2>
+    <a href="/dashboard" style="text-decoration: none; color: #4A154B; font-weight: bold;">← Back to Chat</a>
+</div>
+
+<!-- 顶部的搜索框，方便用户再次搜索 -->
+<form action="/search" method="GET" style="margin-bottom: 20px; display: flex;">
+    <input type="text" name="keyword" value="{{ keyword }}" required style="flex: 1; padding: 10px;">
+    <button type="submit" style="width: 100px; margin-left: 10px;">Search</button>
+</form>
+
+<hr style="border: 0; border-top: 1px solid #eee; margin-bottom: 20px;">
+
+{% if results %}
+    <p>Found {{ results|length }} messages you have access to:</p>
+    {% for r in results %}
+        <!-- 每条搜索结果的卡片 -->
+        <div style="margin-bottom: 15px; padding: 15px; background: #f9f9f9; border-radius: 8px; border-left: 4px solid #4A154B;">
+            <div style="font-size: 12px; color: #666; margin-bottom: 5px;">
+                <strong>🏢 {{ r.workspace }}</strong> > #⃣ <strong>{{ r.channel }}</strong> | 
+                👤 {{ r.author }} @ {{ r.posted_at.strftime('%Y-%m-%d %H:%M') }}
+            </div>
+            <!-- XSS 防御：Jinja2 自动转义这里的 body -->
+            <div style="font-size: 16px; color: #333;">{{ r.body }}</div>
+        </div>
+    {% endfor %}
+{% else %}
+    <div class="alert alert-warning">
+        No messages found containing "<b>{{ keyword }}</b>" in channels you belong to.
+    </div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Snickr Dashboard</title>
+    <style>
+        body { margin: 0; font-family: Arial, sans-serif; display: flex; height: 100vh; }
+
+        /* 左侧边栏：Workspaces & Channels */
+        .sidebar { width: 250px; background-color: #3F0E40; color: #fff; padding: 20px; overflow-y: auto; }
+        .sidebar h3 { font-size: 14px; text-transform: uppercase; margin-top: 20px; color: #bbb; }
+        .sidebar a { color: #fff; text-decoration: none; display: block; padding: 5px 0; opacity: 0.7; }
+        .sidebar a:hover { opacity: 1; }
+        .sidebar .active { font-weight: bold; opacity: 1; background-color: rgba(255,255,255,0.1); padding-left: 5px; border-radius: 4px;}
+
+        /* 右侧主视窗：聊天界面 */
+        .main { flex: 1; display: flex; flex-direction: column; background-color: #fff; }
+        .header { padding: 20px; border-bottom: 1px solid #ccc; display: flex; justify-content: space-between; align-items: center;}
+
+        /* 消息列表 */
+        .messages { flex: 1; padding: 20px; overflow-y: auto; background-color: #f8f8f8; }
+        .msg-box { margin-bottom: 15px; }
+        .msg-author { font-weight: bold; color: #2c2c2c; margin-right: 10px; }
+        .msg-time { font-size: 12px; color: #888; }
+        .msg-body { margin-top: 5px; line-height: 1.4; color: #333; }
+
+        /* 发送栏 */
+        .chat-input { padding: 20px; background-color: #fff; border-top: 1px solid #ccc; }
+        .chat-input form { display: flex; }
+        .chat-input input[type="text"] { flex: 1; padding: 10px; border: 1px solid #aaa; border-radius: 4px; }
+        .chat-input button { padding: 10px 20px; margin-left: 10px; background-color: #007a5a; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <!-- 左侧边栏 -->
+    <div class="sidebar">
+        <h2>Snickr</h2>
+        <div style="font-size:12px; margin-bottom: 20px;">
+            Logged in as: <a href="/profile" style="display:inline; font-weight:bold; color: #ffeb3b;">{{ session['username'] }}</a> |
+            <a href="/logout" style="display:inline; color: #ff9999;">Logout</a>
+        </div>
+
+        <h3>🏢 Workspaces</h3>
+        {% for ws in workspaces %}
+            <div style="display:flex; justify-content: space-between; align-items: center;">
+                <a href="/dashboard?ws_id={{ ws.workspace_id }}"
+                   class="{% if ws.workspace_id == active_ws_id %}active{% endif %}" style="flex:1;">
+                   {{ ws.name }}
+                </a>
+                {% if ws.workspace_id == active_ws_id %}
+                    <a href="/workspace_info/{{ ws.workspace_id }}" style="font-size: 10px; color: #aaa; margin-left: 5px; text-decoration: none;">ℹ️ Info</a>
+                {% endif %}
+            </div>
+        {% endfor %}
+
+        <h3># Channels</h3>
+        {% for ch in channels %}
+            <a href="/dashboard?ws_id={{ active_ws_id }}&ch_id={{ ch.channel_id }}"
+               class="{% if ch.channel_id == active_ch_id %}active{% endif %}">
+               {% if ch.type == 'private' %}🔒{% elif ch.type == 'direct' %}👤{% else %}#⃣{% endif %} {{ ch.name }}
+            </a>
+        {% endfor %}
+
+        {% if active_ws_id %}
+        <div style="margin-top: 25px; padding: 12px; background-color: rgba(255,255,255,0.08); border-radius: 6px;">
+            <div style="font-size: 13px; font-weight: bold; margin-bottom: 8px; color: #ddd;">+ Create Channel</div>
+            <form action="/create_channel" method="POST" style="display: flex; flex-direction: column; gap: 8px;">
+                <input type="hidden" name="ws_id" value="{{ active_ws_id }}">
+
+                <input type="text" name="channel_name" placeholder="Name (e.g. #help)" required
+                       style="padding: 6px; font-size: 13px; border: none; border-radius: 4px; width: 100%; box-sizing: border-box;">
+
+                <select name="channel_type" style="padding: 6px; font-size: 13px; border: none; border-radius: 4px; width: 100%; box-sizing: border-box;">
+                    <option value="public">Public</option>
+                    <option value="private">Private</option>
+                    <option value="direct">Direct (DM)</option>
+                </select>
+
+                <button type="submit" style="padding: 6px; background-color: #007a5a; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; width: 100%; box-sizing: border-box;">
+                    Create
+                </button>
+            </form>
+        </div>
+        {% endif %}
+
+        <hr style="opacity: 0.1; margin: 20px 0;">
+
+        <div style="padding: 12px; background-color: rgba(255,255,255,0.08); border-radius: 6px;">
+            <div style="font-size: 13px; font-weight: bold; margin-bottom: 8px; color: #ddd;">+ New Workspace</div>
+            <form action="/create_workspace" method="POST" style="display: flex; flex-direction: column; gap: 8px;">
+
+                <input type="text" name="name" placeholder="Workspace Name" required
+                       style="padding: 6px; font-size: 13px; border: none; border-radius: 4px; width: 100%; box-sizing: border-box;">
+
+                <button type="submit" style="padding: 6px; background-color: #007a5a; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; width: 100%; box-sizing: border-box;">
+                    Create
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 右侧主界面 -->
+    <div class="main">
+        <div class="header">
+            <!-- 左边的频道标题 (保持不变) -->
+            <h2>
+                {% for ch in channels %}
+                    {% if ch.channel_id == active_ch_id %}{{ ch.name }} ({{ ch.type }}){% endif %}
+                {% endfor %}
+            </h2>
+
+            <!-- 右边新增的搜索框 -->
+            <form action="/search" method="GET" style="display: flex;">
+                <input type="text" name="keyword" placeholder="Search in Snickr..." required
+                       style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                <button type="submit"
+                        style="padding: 8px 15px; margin-left: 5px; background: #4A154B; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                    Search
+                </button>
+            </form>
+        </div>
+
+        <div class="messages">
+            {% if not active_ch_id %}
+                <p style="color: #888;">Select a channel to start chatting.</p>
+            {% else %}
+                <!-- 遍历渲染数据库查出的消息 -->
+                {% for m in messages %}
+                    <div class="msg-box">
+                        <span class="msg-author">{{ m.username }}</span>
+                        <!-- 格式化时间显示 -->
+                        <span class="msg-time">{{ m.posted_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                        <!-- XSS 防御：Jinja2 默认会对 m.body 进行转义，非常安全！ -->
+                        <div class="msg-body">{{ m.body }}</div>
+                    </div>
+                {% else %}
+                    <p style="color: #888;">No messages here yet.</p>
+                {% endfor %}
+            {% endif %}
+        </div>
+
+        <!-- 底部发消息输入框 -->
+        {% if active_ch_id %}
+        <div class="chat-input">
+            <form action="/send_message" method="POST">
+                <!-- 隐藏的字段，用来告诉后端我们在往哪个 Workspace 和 Channel 发消息 -->
+                <input type="hidden" name="ws_id" value="{{ active_ws_id }}">
+                <input type="hidden" name="ch_id" value="{{ active_ch_id }}">
+                <input type="text" name="body" placeholder="Type a message..." required autocomplete="off">
+                <button type="submit">Send</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+</body>
+</html>

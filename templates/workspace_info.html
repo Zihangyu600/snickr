@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+    <h2>🏢 Workspace: {{ workspace.name }}</h2>
+    <a href="/dashboard?ws_id={{ workspace.workspace_id }}" style="font-weight:bold; color:#4A154B;">← Back to Chat</a>
+</div>
+
+<p><i>Description: {{ workspace.description or 'No description provided.' }}</i></p>
+<!-- ========== 新增：发送邀请模块 ========== -->
+<div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px; border-left: 4px solid #28a745;">
+    <h3 style="margin-top: 0; color: #28a745;">✉️ Invite a User</h3>
+    <form action="/invite_user" method="POST" style="display: flex; gap: 10px; align-items: center;">
+        <input type="hidden" name="ws_id" value="{{ workspace.workspace_id }}">
+
+        <input type="text" name="username" placeholder="Enter username (e.g. bob)" required
+               style="padding: 8px; font-size: 14px; width: 250px; border: 1px solid #ccc; border-radius: 4px;">
+
+        <button type="submit" style="padding: 8px 15px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">
+            Send Invite
+        </button>
+    </form>
+</div>
+<!-- ========================================= -->
+<div style="margin-top: 30px;">
+    <h3 style="color: #4A154B; border-bottom: 2px solid #4A154B;">⭐ Administrators (Query 3)</h3>
+    <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+        <tr style="background: #eee; text-align: left;">
+            <th style="padding: 10px;">Username</th>
+            <th style="padding: 10px;">Email</th>
+            <th style="padding: 10px;">Joined Date</th>
+        </tr>
+        {% for admin in admins %}
+        <tr style="border-bottom: 1px solid #ddd;">
+            <td style="padding: 10px;"><b>{{ admin.username }}</b></td>
+            <td style="padding: 10px;">{{ admin.email }}</td>
+            <td style="padding: 10px;">{{ admin.joined_at.strftime('%Y-%m-%d') }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+<div style="margin-top: 30px;">
+    <h3 style="color: #666; border-bottom: 2px solid #ccc;">👥 Members</h3>
+    <ul>
+        {% for m in members %}
+            <li>{{ m.username }} ({{ m.nickname or 'No nickname' }}) - Joined {{ m.joined_at.strftime('%Y-%m-%d') }}</li>
+        {% endfor %}
+    </ul>
+</div>
+<!-- ========== 新增：危险操作区 (删除工作区) ========== -->
+<!-- 只有当当前登录用户是工作区创建者时，才渲染这块区域 -->
+{% if workspace.created_by == session['user_id'] %}
+<div style="margin-top: 40px; padding: 15px; background-color: #fff3f3; border-radius: 8px; border-left: 4px solid #dc3545;">
+    <!-- 增加了 onsubmit 属性，利用浏览器的 confirm 弹窗实现二次确认 -->
+    <form action="/delete_workspace/{{ workspace.workspace_id }}" method="POST" onsubmit="return confirm('Are you sure you want to permanently delete this workspace? This action cannot be undone.');">
+        <button type="submit"
+                style="padding: 10px 15px; background-color: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">
+            Delete Workspace
+        </button>
+    </form>
+</div>
+{% endif %}
+<!-- ==================================================== -->
+{% endblock %}
