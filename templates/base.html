@@ -17,17 +17,27 @@
 </head>
 <body>
     <div class="container">
-        <!-- 循环显示后端的 Flash 消息 (错误或成功提示) -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            {% for category, message in messages %}
-              <div class="alert alert-{{ category }}">{{ message }}</div>
-            {% endfor %}
-          {% endif %}
-        {% endwith %}
-
-        <!-- 这里是具体的页面内容会被插入的地方 -->
+        <!-- Page content will be inserted here -->
         {% block content %}{% endblock %}
     </div>
+
+    <!-- Unified flash toast: centered at bottom, auto-dismisses after 3 seconds -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div id="flash-toast" style="position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 6px; align-items: center;">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}" style="margin: 0; padding: 10px 20px; border-radius: 6px; font-size: 13px; min-width: 200px; text-align: center;">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+        <script>
+          setTimeout(function() {
+            var t = document.getElementById('flash-toast');
+            if (t) { t.style.transition = 'opacity 0.4s'; t.style.opacity = '0'; setTimeout(function(){ t.remove(); }, 400); }
+          }, 3000);
+        </script>
+      {% endif %}
+    {% endwith %}
 </body>
 </html>

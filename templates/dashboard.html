@@ -6,25 +6,25 @@
     <style>
         body { margin: 0; font-family: Arial, sans-serif; display: flex; height: 100vh; }
 
-        /* 左侧边栏：Workspaces & Channels */
+        /* Left sidebar: Workspaces & Channels */
         .sidebar { width: 250px; background-color: #3F0E40; color: #fff; padding: 20px; overflow-y: auto; }
         .sidebar h3 { font-size: 14px; text-transform: uppercase; margin-top: 20px; color: #bbb; }
         .sidebar a { color: #fff; text-decoration: none; display: block; padding: 5px 0; opacity: 0.7; }
         .sidebar a:hover { opacity: 1; }
         .sidebar .active { font-weight: bold; opacity: 1; background-color: rgba(255,255,255,0.1); padding-left: 5px; border-radius: 4px;}
 
-        /* 右侧主视窗：聊天界面 */
+        /* Right main pane: chat interface */
         .main { flex: 1; display: flex; flex-direction: column; background-color: #fff; }
         .header { padding: 20px; border-bottom: 1px solid #ccc; display: flex; justify-content: space-between; align-items: center;}
 
-        /* 消息列表 */
+        /* Message list */
         .messages { flex: 1; padding: 20px; overflow-y: auto; background-color: #f8f8f8; }
         .msg-box { margin-bottom: 15px; }
         .msg-author { font-weight: bold; color: #2c2c2c; margin-right: 10px; }
         .msg-time { font-size: 12px; color: #888; }
         .msg-body { margin-top: 5px; line-height: 1.4; color: #333; }
 
-        /* 发送栏 */
+        /* Chat input bar */
         .chat-input { padding: 20px; background-color: #fff; border-top: 1px solid #ccc; }
         .chat-input form { display: flex; }
         .chat-input input[type="text"] { flex: 1; padding: 10px; border: 1px solid #aaa; border-radius: 4px; }
@@ -33,7 +33,7 @@
 </head>
 <body>
 
-    <!-- 左侧边栏 -->
+    <!-- Left sidebar -->
     <div class="sidebar">
         <h2>Snickr</h2>
         <div style="font-size:12px; margin-bottom: 20px;">
@@ -55,11 +55,27 @@
         {% endfor %}
 
         <h3># Channels</h3>
-        {% for ch in channels %}
+        <!-- Joined channels: normal style, clickable to enter -->
+        {% for ch in channels if ch.is_member %}
             <a href="/dashboard?ws_id={{ active_ws_id }}&ch_id={{ ch.channel_id }}"
                class="{% if ch.channel_id == active_ch_id %}active{% endif %}">
-               {% if ch.type == 'private' %}🔒{% elif ch.type == 'direct' %}👤{% else %}#⃣{% endif %} {{ ch.name }}
+               {% if ch.type == 'private' %}🔒{% elif ch.type == 'direct' %}👤{% else %}#{% endif %} {{ ch.display_name or ch.name }}
             </a>
+        {% endfor %}
+
+        <!-- Joinable public channels (not yet joined): channel name dimmed, Join button stays green -->
+        {% for ch in channels if not ch.is_member %}
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 5px 0;">
+                <span style="opacity: 0.4;"># {{ ch.name }}</span>
+                <form action="/join_channel" method="POST" style="margin: 0;">
+                    <input type="hidden" name="ch_id" value="{{ ch.channel_id }}">
+                    <input type="hidden" name="ws_id" value="{{ active_ws_id }}">
+                    <button type="submit"
+                            style="font-size: 10px; padding: 2px 8px; background: #007a5a; color: white; border: none; border-radius: 3px; cursor: pointer; width: auto;">
+                        Join
+                    </button>
+                </form>
+            </div>
         {% endfor %}
 
         {% if active_ws_id %}
@@ -68,10 +84,21 @@
             <form action="/create_channel" method="POST" style="display: flex; flex-direction: column; gap: 8px;">
                 <input type="hidden" name="ws_id" value="{{ active_ws_id }}">
 
-                <input type="text" name="channel_name" placeholder="Name (e.g. #help)" required
+                <!-- Text input: used for public/private channels -->
+                <input id="ch_name_input" type="text" name="channel_name" placeholder="Name (e.g. #help)" required
                        style="padding: 6px; font-size: 13px; border: none; border-radius: 4px; width: 100%; box-sizing: border-box;">
 
-                <select name="channel_type" style="padding: 6px; font-size: 13px; border: none; border-radius: 4px; width: 100%; box-sizing: border-box;">
+                <!-- Dropdown: used for direct (DM); lists other workspace members. Hidden + disabled initially so it doesn't conflict with the input above. -->
+                <select id="ch_name_select" name="channel_name" disabled
+                        style="padding: 6px; font-size: 13px; border: none; border-radius: 4px; width: 100%; box-sizing: border-box; display: none;">
+                    <option value="">Choose recipient...</option>
+                    {% for u in workspace_users %}
+                        <option value="{{ u.username }}">{{ u.username }}</option>
+                    {% endfor %}
+                </select>
+
+                <select name="channel_type" onchange="toggleDMField(this.value)"
+                        style="padding: 6px; font-size: 13px; border: none; border-radius: 4px; width: 100%; box-sizing: border-box;">
                     <option value="public">Public</option>
                     <option value="private">Private</option>
                     <option value="direct">Direct (DM)</option>
@@ -82,6 +109,19 @@
                 </button>
             </form>
         </div>
+        <script>
+            function toggleDMField(type) {
+                var input = document.getElementById('ch_name_input');
+                var select = document.getElementById('ch_name_select');
+                if (type === 'direct') {
+                    input.style.display = 'none'; input.disabled = true; input.required = false;
+                    select.style.display = '';   select.disabled = false; select.required = true;
+                } else {
+                    input.style.display = '';    input.disabled = false; input.required = true;
+                    select.style.display = 'none'; select.disabled = true; select.required = false;
+                }
+            }
+        </script>
         {% endif %}
 
         <hr style="opacity: 0.1; margin: 20px 0;">
@@ -100,38 +140,57 @@
         </div>
     </div>
 
-    <!-- 右侧主界面 -->
+    <!-- Right main view -->
     <div class="main">
         <div class="header">
-            <!-- 左边的频道标题 (保持不变) -->
+            <!-- Channel title on the left -->
             <h2>
-                {% for ch in channels %}
-                    {% if ch.channel_id == active_ch_id %}{{ ch.name }} ({{ ch.type }}){% endif %}
-                {% endfor %}
+                {% if current_channel %}{{ current_channel.display_name or current_channel.name }} ({{ current_channel.type }}){% endif %}
             </h2>
 
-            <!-- 右边新增的搜索框 -->
-            <form action="/search" method="GET" style="display: flex;">
-                <input type="text" name="keyword" placeholder="Search in Snickr..." required
-                       style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
-                <button type="submit"
-                        style="padding: 8px 15px; margin-left: 5px; background: #4A154B; color: white; border: none; border-radius: 4px; cursor: pointer;">
-                    Search
-                </button>
-            </form>
+            <div style="display: flex; gap: 10px; align-items: flex-start;">
+                <!-- Invite form: shown only when current channel is private AND current user is the creator -->
+                {% if current_channel and current_channel.type == 'private'
+                      and current_channel.created_by == session['user_id'] %}
+                    <form action="/invite_to_channel" method="POST" style="display: flex; gap: 5px; margin: 0;">
+                        <input type="hidden" name="ch_id" value="{{ current_channel.channel_id }}">
+                        <select name="username" required
+                                style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 180px;">
+                            <option value="">Choose user to invite...</option>
+                            {% for u in workspace_users %}
+                                <option value="{{ u.username }}">{{ u.username }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit"
+                                style="padding: 8px 12px; background: #007a5a; color: white; border: none; border-radius: 4px; cursor: pointer; width: auto;">
+                            👤 Invite
+                        </button>
+                    </form>
+                {% endif %}
+
+                <!-- Search box -->
+                <form action="/search" method="GET" style="display: flex;">
+                    <input type="text" name="keyword" placeholder="Search in Snickr..." required
+                           style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                    <button type="submit"
+                            style="padding: 8px 15px; margin-left: 5px; background: #4A154B; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                        Search
+                    </button>
+                </form>
+            </div>
         </div>
 
         <div class="messages">
             {% if not active_ch_id %}
                 <p style="color: #888;">Select a channel to start chatting.</p>
             {% else %}
-                <!-- 遍历渲染数据库查出的消息 -->
+                <!-- Render the messages returned by the database query -->
                 {% for m in messages %}
                     <div class="msg-box">
-                        <span class="msg-author">{{ m.username }}</span>
-                        <!-- 格式化时间显示 -->
+                        <span class="msg-author">{{ m.nickname or m.username }}</span>
+                        <!-- Format the timestamp -->
                         <span class="msg-time">{{ m.posted_at.strftime('%Y-%m-%d %H:%M') }}</span>
-                        <!-- XSS 防御：Jinja2 默认会对 m.body 进行转义，非常安全！ -->
+                        <!-- XSS defense: Jinja2 auto-escapes m.body by default -->
                         <div class="msg-body">{{ m.body }}</div>
                     </div>
                 {% else %}
@@ -140,11 +199,11 @@
             {% endif %}
         </div>
 
-        <!-- 底部发消息输入框 -->
+        <!-- Bottom message input box -->
         {% if active_ch_id %}
         <div class="chat-input">
             <form action="/send_message" method="POST">
-                <!-- 隐藏的字段，用来告诉后端我们在往哪个 Workspace 和 Channel 发消息 -->
+                <!-- Hidden fields tell the backend which workspace/channel the message belongs to -->
                 <input type="hidden" name="ws_id" value="{{ active_ws_id }}">
                 <input type="hidden" name="ch_id" value="{{ active_ch_id }}">
                 <input type="text" name="body" placeholder="Type a message..." required autocomplete="off">
@@ -154,5 +213,25 @@
         {% endif %}
     </div>
 
+    <!-- Unified flash toast: centered at bottom, auto-dismisses after 3 seconds -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div id="flash-toast" style="position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 6px; align-items: center;">
+          {% for category, message in messages %}
+            <div style="margin: 0; padding: 10px 20px; border-radius: 6px; font-size: 13px; min-width: 200px; text-align: center;
+                        background: {% if category == 'success' %}#d4edda{% elif category == 'danger' %}#f8d7da{% else %}#fff3cd{% endif %};
+                        color: {% if category == 'success' %}#155724{% elif category == 'danger' %}#721c24{% else %}#856404{% endif %};">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+        <script>
+          setTimeout(function() {
+            var t = document.getElementById('flash-toast');
+            if (t) { t.style.transition = 'opacity 0.4s'; t.style.opacity = '0'; setTimeout(function(){ t.remove(); }, 400); }
+          }, 3000);
+        </script>
+      {% endif %}
+    {% endwith %}
 </body>
 </html>

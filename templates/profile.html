@@ -2,12 +2,30 @@
 
 {% block content %}
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-    <h2>👤 User Profile: {{ session['username'] }}</h2>
+    <div>
+        <h2 style="margin: 0;">👤 User Profile: {{ session['username'] }}</h2>
+        {% if me.nickname %}
+            <div style="font-size: 14px; color: #666; margin-top: 4px;">{{ me.nickname }}</div>
+        {% endif %}
+    </div>
     <a href="/dashboard" style="text-decoration: none; color: #4A154B; font-weight: bold;">← Back to Dashboard</a>
 </div>
 
-<div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin-bottom: 30px;">
-    <h3>📨 Pending Invitations</h3>
+<div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #4A154B;">
+    <h3 style="margin-top: 0; color: #4A154B;">📝 Edit Profile</h3>
+    <form action="/update_nickname" method="POST" style="display: flex; gap: 10px; align-items: center;">
+        <label style="font-size: 14px; min-width: 80px;">Nickname:</label>
+        <input type="text" name="nickname" value="{{ me.nickname or '' }}" required
+               style="padding: 8px; font-size: 14px; flex: 1; max-width: 300px; border: 1px solid #ccc; border-radius: 4px;">
+        <button type="submit"
+                style="padding: 8px 15px; background-color: #4A154B; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; width: auto;">
+            Update
+        </button>
+    </form>
+</div>
+
+<div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+    <h3>📨 Pending Workspace Invitations</h3>
     {% if ws_invites %}
         <ul style="list-style-type: none; padding-left: 0;">
         {% for inv in ws_invites %}
@@ -25,7 +43,31 @@
         {% endfor %}
         </ul>
     {% else %}
-        <p style="color: #856404;">You have no pending invitations.</p>
+        <p style="color: #856404;">You have no pending workspace invitations.</p>
+    {% endif %}
+</div>
+
+<div style="background: #cfe2ff; padding: 15px; border-radius: 8px; margin-bottom: 30px;">
+    <h3>📨 Pending Channel Invitations</h3>
+    {% if ch_invites %}
+        <ul style="list-style-type: none; padding-left: 0;">
+        {% for inv in ch_invites %}
+            <li style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #b6d4fe; display: flex; justify-content: space-between; align-items: center;">
+                <span>
+                    <b>{{ inv.inviter }}</b> invited you to channel: <strong># {{ inv.channel_name }}</strong>
+                    in workspace <strong>{{ inv.workspace_name }}</strong>
+                    <br><small style="color: #0a58ca;">Invited at: {{ inv.invited_at.strftime('%Y-%m-%d') }}</small>
+                </span>
+                <form action="/respond_channel_invite" method="POST" style="display: inline-flex; gap: 10px;">
+                    <input type="hidden" name="ch_id" value="{{ inv.channel_id }}">
+                    <button type="submit" name="action" value="accept" style="background-color: #28a745; width: auto; padding: 5px 15px;">Accept</button>
+                    <button type="submit" name="action" value="decline" style="background-color: #dc3545; width: auto; padding: 5px 15px;">Decline</button>
+                </form>
+            </li>
+        {% endfor %}
+        </ul>
+    {% else %}
+        <p style="color: #0a58ca;">You have no pending channel invitations.</p>
     {% endif %}
 </div>
 
@@ -35,7 +77,7 @@
         {% for msg in my_messages %}
             <div style="margin-bottom: 15px; padding: 15px; background: white; border-radius: 8px; border-left: 4px solid #007a5a;">
                 <div style="font-size: 12px; color: #666; margin-bottom: 5px;">
-                    🏢 {{ msg.workspace }} > #⃣ {{ msg.channel }} | 🕒 {{ msg.posted_at.strftime('%Y-%m-%d %H:%M') }}
+                    🏢 {{ msg.workspace }} > # {{ msg.channel }} | 🕒 {{ msg.posted_at.strftime('%Y-%m-%d %H:%M') }}
                 </div>
                 <div style="font-size: 15px; color: #333;">{{ msg.body }}</div>
             </div>
